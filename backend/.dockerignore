@@ -1,0 +1,17 @@
+/.bundle
+/db/*.sqlite3
+/db/*.sqlite3-journal
+/log/*
+/tmp/*
+/public/system
+/public/assets
+/public/packs
+/public/packs-test
+/.sass-cache
+/node_modules
+/.git
+/.gitignore
+/.dockerignore
+/README.md
+/LICENSE
+.env*

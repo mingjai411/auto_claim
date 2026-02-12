@@ -1,0 +1,90 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: autoclaim
+      POSTGRES_PASSWORD: autoclaim_dev
+      POSTGRES_DB: autoclaim_development
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U autoclaim" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      RAILS_ENV: development
+      DATABASE_URL: postgres://autoclaim:autoclaim_dev@postgres:5432/autoclaim_development
+      REDIS_URL: redis://redis:6379/0
+      JWT_SECRET: autoclaim_jwt_secret_dev_key_2024
+      ML_SERVICE_URL: http://ml-service:8000
+      RAILS_LOG_TO_STDOUT: "true"
+    volumes:
+      - ./backend:/app
+      - uploads:/app/storage
+      - backend_bundle:/usr/local/bundle
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: >
+      bash -c "
+        bundle install &&
+        rails db:prepare &&
+        rails s -b 0.0.0.0 -p 3001
+      "
+
+  ml-service:
+    build:
+      context: ./ml-service
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      MODEL_PATH: /app/models
+    volumes:
+      - ./ml-service:/app
+      - ml-model-cache:/app/models
+      - uploads:/app/storage:ro
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+      WATCHPACK_POLLING: "true"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  uploads:
+  ml-model-cache:
+  backend_bundle:

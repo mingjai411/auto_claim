@@ -1,0 +1,6 @@
+.bundle
+log/*.log
+tmp/
+storage/
+public/assets
+node_modules
